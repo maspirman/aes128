@@ -73,8 +73,10 @@ class PengujianController extends BaseController
         if (!is_dir($workDir)) mkdir($workDir, 0755, true);
         if (!is_dir($encDir))  mkdir($encDir, 0755, true);
 
+        $berhasil = 0;
+        $gagal    = 0;
         foreach ($selected as $file) {
-            $this->runSingleTest($file, $workDir, $encDir, $userId);
+            $this->runSingleTest($file, $workDir, $encDir, $userId, $berhasil, $gagal);
         }
 
         $count = count($selected);
@@ -83,10 +85,16 @@ class PengujianController extends BaseController
         $this->activityLog->create(
             $userId,
             'Enkripsi File',
-            "Menjalankan pengujian AES-128-CTR pada {$count} file: {$names}"
+            "Menjalankan pengujian AES-128-CTR pada {$count} file: {$names} (Berhasil: {$berhasil}, Gagal: {$gagal})"
         );
 
-        Session::flash('success', "Pengujian selesai! {$count} file berhasil diuji.");
+        if ($gagal > 0 && $berhasil === 0) {
+            Session::flash('error', "Pengujian selesai, namun {$gagal} file gagal diuji.");
+        } elseif ($gagal > 0) {
+            Session::flash('success', "Pengujian selesai! {$berhasil} berhasil, {$gagal} gagal dari {$count} file.");
+        } else {
+            Session::flash('success', "Pengujian selesai! {$berhasil} file berhasil diuji.");
+        }
         $this->redirect('/pengujian');
     }
 
@@ -102,7 +110,7 @@ class PengujianController extends BaseController
         return $files;
     }
 
-    private function runSingleTest(array $file, string $workDir, string $encDir, int $userId): void
+    private function runSingleTest(array $file, string $workDir, string $encDir, int $userId, int &$berhasil = 0, int &$gagal = 0): void
     {
         $sourcePath = __DIR__ . '/../' . $file['lokasi_file'];
         $filename   = $file['nama_asli'];
@@ -113,7 +121,7 @@ class PengujianController extends BaseController
 
         try {
             $encResult = AES::encryptFile($sourcePath, $encPath);
-            AES::decryptFile($encPath, $decPath, $encResult['key'], $encResult['iv']);
+            $decResult = AES::decryptFile($encPath, $decPath, $encResult['key'], $encResult['iv']);
 
             $original  = file_get_contents($sourcePath);
             $decrypted = file_get_contents($decPath);
@@ -122,22 +130,31 @@ class PengujianController extends BaseController
             $this->pengujianLog->create([
                 'user_id'          => $userId,
                 'nama_file'        => $filename,
-                'ukuran'           => $ukuran,
+                'ukuran'           => $ukuran ?: (int) filesize($sourcePath),
                 'encryption_time'  => $encResult['encryption_time'],
                 'decryption_time'  => $decResult['decryption_time'],
                 'status'           => $status,
             ]);
 
-            if (file_exists($decPath)) unlink($decPath);
+            if (file_exists($decPath)) {
+                unlink($decPath);
+            }
+
+            if ($status === 'Berhasil') {
+                $berhasil++;
+            } else {
+                $gagal++;
+            }
         } catch (RuntimeException $e) {
             $this->pengujianLog->create([
                 'user_id'          => $userId,
                 'nama_file'        => $filename,
-                'ukuran'           => $ukuran,
+                'ukuran'           => $ukuran ?: (file_exists($sourcePath) ? (int) filesize($sourcePath) : 0),
                 'encryption_time'  => 0,
                 'decryption_time'  => 0,
                 'status'           => 'Gagal',
             ]);
+            $gagal++;
         }
     }
 
