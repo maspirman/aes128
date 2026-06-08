@@ -1,0 +1,12 @@
+RewriteEngine On
+
+# Redirect to index.php if not a real file or directory
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php [QSA,L]
+
+# Prevent directory listing
+Options -Indexes
+
+# Protect sensitive directories
+RewriteRule ^(config|helpers|models|controllers|database|vendor)/ - [F,L]

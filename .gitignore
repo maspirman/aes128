@@ -1,0 +1,6 @@
+/vendor/
+/uploads/*
+!/uploads/.gitkeep
+/encrypted/*
+!/encrypted/.gitkeep
+install.php

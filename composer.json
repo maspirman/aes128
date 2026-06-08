@@ -1,0 +1,12 @@
+{
+    "name": "adhikari/aes128-security",
+    "description": "Sistem Keamanan File AES-128-CTR - PT Adhikari Eka Nusantara",
+    "type": "project",
+    "require": {
+        "php": ">=7.4",
+        "dompdf/dompdf": "^1.2"
+    },
+    "config": {
+        "optimize-autoloader": true
+    }
+}
